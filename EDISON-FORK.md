@@ -212,7 +212,7 @@ generated against. So three things move as one pinned triple:
 
 | ygopro-core base | koishipro-core.js | emscripten |
 |---|---|---|
-| `ed031ac` | `2.0.0` | `3.1.69` |
+| `db8450d` | `2.0.0` | `3.1.69` |
 
 **When taking an upstream update:**
 - **ABI-compatible change** (gameplay logic only — no `ocgapi.*` / struct /
