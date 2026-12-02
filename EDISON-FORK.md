@@ -212,12 +212,12 @@ generated against. So three things move as one pinned triple:
 
 | ygopro-core base | koishipro-core.js | emscripten |
 |---|---|---|
-| `ed031ac` | `1.5.2` | `3.1.7` |
+| `ed031ac` | `2.0.0` | `3.1.69` |
 
 **When taking an upstream update:**
 - **ABI-compatible change** (gameplay logic only — no `ocgapi.*` / struct /
   export changes, same emscripten): rebuild the WASM and swap it. The pinned
-  `koishipro-core.js 1.5.2` is untouched. This is the common path.
+  `koishipro-core.js 2.0.0` is untouched. This is the common path.
 - **ABI or emscripten change**: the old glue no longer matches the new WASM.
   Bump `koishipro-core.js` (server-side) to a version whose glue was regenerated
   for that ABI/emsdk, realign the emsdk pin here, then rebuild. Only vendor/fork

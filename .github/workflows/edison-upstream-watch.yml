@@ -140,7 +140,7 @@ jobs:
           #    so it never touches the koishipro-core.js/emscripten columns and
           #    fails loudly instead of silently no-op-ing if the row's shape
           #    ever changes underneath it.
-          sed -i -E "s/(\| \`)[0-9a-f]{7,40}(\` \| \`1\.5\.2\` \| \`3\.1\.7\` \|)/\1${short}\2/" EDISON-FORK.md
+          sed -i -E "s/(\| \`)[0-9a-f]{7,40}(\` \| \`2\.0\.0\` \| \`3\.1\.69\` \|)/\1${short}\2/" EDISON-FORK.md
           if git diff --quiet -- EDISON-FORK.md; then
             echo "ERROR: EDISON-FORK.md pinned-triple row did not change — the expected pattern is gone." >&2
             exit 1
