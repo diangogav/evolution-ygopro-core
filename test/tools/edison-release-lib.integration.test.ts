@@ -16,9 +16,12 @@ import * as path from "path";
 const repoRoot = path.resolve(__dirname, "../..");
 const libPath = "tools/edison-release-lib.sh";
 
-function runBash(script: string): { stdout: string; stderr: string; status: number | null } {
-	const result = spawnSync("bash", ["-c", `source ${libPath} && ${script}`], {
-		cwd: repoRoot,
+function runBash(
+	script: string,
+	cwd: string = repoRoot,
+): { stdout: string; stderr: string; status: number | null } {
+	const result = spawnSync("bash", ["-c", `source ${path.join(repoRoot, libPath)} && ${script}`], {
+		cwd,
 		encoding: "utf8",
 	});
 	return {
@@ -168,6 +171,101 @@ describe("edison-release-lib.sh", () => {
 			const result = runBash(`wasm_abi_diff ${oldPath} ${newPath}`);
 			expect(result.status).toBe(1);
 			expect(result.stdout).toContain("main_renamed");
+		});
+	});
+	describe("rebase_dropped_commits", () => {
+		let repo: string;
+
+		function git(...args: string[]): string {
+			const result = spawnSync("git", args, { cwd: repo, encoding: "utf8" });
+			if (result.status !== 0) throw new Error(`git ${args.join(" ")}: ${result.stderr}`);
+			return result.stdout.trim();
+		}
+
+		function commitFile(file: string, lines: string[], message: string): void {
+			fs.writeFileSync(path.join(repo, file), `${lines.join("\n")}\n`);
+			git("add", file);
+			git("commit", "-q", "-m", message);
+		}
+
+		const original = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+
+		// `upstream-old` holds the file; `stack-old` changes line 5 on top of it.
+		// `upstream-new` changes line 3, inside the context of that change, so the
+		// rebased commit on `stack-new` makes the same change with other context.
+		beforeEach(() => {
+			repo = fs.mkdtempSync(path.join(os.tmpdir(), "edison-rebase-"));
+			git("init", "-q", "-b", "upstream-old");
+			git("config", "user.email", "test@example.invalid");
+			git("config", "user.name", "Test");
+			commitFile("core.txt", original, "upstream: add the file");
+
+			git("checkout", "-q", "-b", "stack-old");
+			commitFile("core.txt", original.map((l) => (l === "five" ? "five, changed" : l)), "feat: change line five");
+
+			git("checkout", "-q", "-b", "upstream-new", "upstream-old");
+			commitFile("core.txt", original.map((l) => (l === "three" ? "three, moved" : l)), "upstream: change line three");
+
+			git("checkout", "-q", "-b", "stack-new", "upstream-new");
+			git("cherry-pick", "stack-old");
+		});
+
+		afterEach(() => {
+			fs.rmSync(repo, { recursive: true, force: true });
+		});
+
+		it("prints nothing when the rebase only moves the context around a change", () => {
+			// A patch-id comparison reports this commit as missing.
+			expect(git("cherry", "stack-new", "stack-old")).toMatch(/^\+ /);
+
+			const result = runBash(
+				"rebase_dropped_commits upstream-old..stack-old upstream-new..stack-new",
+				repo,
+			);
+
+			expect(result.status).toBe(0);
+			expect(result.stdout).toBe("");
+		});
+
+		it("ignores a commit that only the rebased stack has", () => {
+			commitFile("pin.txt", ["sha"], "chore: re-pin");
+
+			const result = runBash(
+				"rebase_dropped_commits upstream-old..stack-old upstream-new..stack-new",
+				repo,
+			);
+
+			expect(result.status).toBe(0);
+			expect(result.stdout).toBe("");
+		});
+
+		it("prints a commit of the old stack that the rebase does not carry", () => {
+			git("checkout", "-q", "stack-old");
+			commitFile("late.txt", ["landed after the rebase"], "fix: late commit");
+			const late = git("rev-parse", "--short", "HEAD");
+
+			const result = runBash(
+				"rebase_dropped_commits upstream-old..stack-old upstream-new..stack-new",
+				repo,
+			);
+
+			expect(result.status).toBe(0);
+			expect(late.startsWith(result.stdout)).toBe(true);
+			expect(result.stdout).not.toBe("");
+		});
+
+		it("exits 1 when a range does not exist", () => {
+			const result = runBash("rebase_dropped_commits upstream-old..no-such-branch upstream-new..stack-new", repo);
+
+			expect(result.status).toBe(1);
+			expect(result.stderr).toContain("git range-diff failed");
+		});
+
+		it("exits 1 when a range is not given", () => {
+			const result = runBash("rebase_dropped_commits upstream-old..stack-old", repo);
+
+			expect(result.status).toBe(1);
+			expect(result.stderr).toContain("usage");
 		});
 	});
 });
