@@ -24,7 +24,7 @@ EDISON_REPIN="${EDISON_REPIN:-}"
 EDISON_SHA_OUT="${EDISON_SHA_OUT:-}"
 
 EXPECTED_SHA="802d3b86243bedc47b2b2c5c769ce1dd093a30d8e00713de58fd10d2408079a3"
-EMSDK_IMAGE="emscripten/emsdk:3.1.7"   # ABI-compatible with koishipro-core.js 1.5.2 JS glue
+EMSDK_IMAGE="emscripten/emsdk:3.1.69"   # ABI-compatible with koishipro-core.js 2.0.0 JS glue
 LUA_VERSION="5.4.8"
 LUA_SHA256="4f18ddae154e793e46eeab727c59ef1c0c0c2b744e7b94219710d76f530629ae"
 PREMAKE_URL="https://github.com/premake/premake-core/releases/download/v5.0.0-beta8/premake-5.0.0-beta8-linux.tar.gz"
@@ -67,7 +67,7 @@ ln -sf premake/dll.lua .
 # 2. premake5 (gmake generator). The beta8 binary needs glibc >= 2.38 (newer
 #    than both the emsdk image and debian:12), so run it in ubuntu:24.04
 #    (glibc 2.39). This step only emits makefiles — it does not affect the
-#    final WASM bytes, which come solely from emsdk:3.1.7 + the source.
+#    final WASM bytes, which come solely from emsdk:3.1.69 + the source.
 #    The binary is fetched on the host and mounted, so the container needs no
 #    package installs or network access.
 PREMAKE_DIR="$(mktemp -d)"
