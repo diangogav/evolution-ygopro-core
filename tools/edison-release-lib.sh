@@ -8,6 +8,8 @@
 #   - .github/workflows/edison-upstream-watch.yml (ABI diff against the
 #     current release asset)
 #   - .github/workflows/edison-auto-tag.yml (next release tag)
+#   - .github/workflows/edison-promote-sync.yml (commits a promotion would
+#     drop)
 #   - tools/build-edison.sh (EDISON_REPIN mode does not need this file, but
 #     ships alongside it)
 #
@@ -106,4 +108,36 @@ wasm_abi_diff() {
 
 	rm -f "$old_sig_file" "$new_sig_file"
 	return "$status"
+}
+
+# rebase_dropped_commits <old-range> <new-range>
+#
+# Prints the abbreviated sha of every commit in <old-range> that has no
+# counterpart in <new-range>, one per line, where <new-range> is a rebase of
+# <old-range> (`base..tip` on both sides). Prints nothing when the rebase
+# carries every commit.
+#
+# Commits are paired with `git range-diff`, which compares the changes each
+# commit makes. A rebase that only moves the context lines around a change
+# still pairs, where a patch-id comparison (`git cherry`) reports the commit
+# as missing. Merge commits are not compared.
+#
+# Returns 1 when a range is missing or git cannot compare them, so a caller
+# never reads a failed comparison as "nothing dropped".
+rebase_dropped_commits() {
+	local old_range="${1:-}"
+	local new_range="${2:-}"
+	local pairs
+
+	if [ -z "$old_range" ] || [ -z "$new_range" ]; then
+		echo "rebase_dropped_commits: usage: rebase_dropped_commits <old-range> <new-range>" >&2
+		return 1
+	fi
+
+	if ! pairs="$(git range-diff --no-color -s "$old_range" "$new_range")"; then
+		echo "rebase_dropped_commits: git range-diff failed for '$old_range' and '$new_range'" >&2
+		return 1
+	fi
+
+	awk '$3 == "<" { print $2 }' <<<"$pairs"
 }
